@@ -20,7 +20,10 @@ from conftest import CONTAINER, docker_exec
 
 APP = "TA-airspace-watch"
 # scaffolder fills SCRIPTS from bin/*.py: {"carbon_intensity.py": "Carbon Intensity"}
-SCRIPTS = {'airspace_watch.py': 'AirspaceWatch ADS-B Receiver'}
+SCRIPTS = {
+    'airspace_watch.py': 'AirspaceWatch ADS-B Receiver',
+    'adsbfi_watch.py': 'AirspaceWatch adsb.fi Feed',
+}
 
 
 def _container_reachable():

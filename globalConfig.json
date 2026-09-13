@@ -139,6 +139,51 @@
                     ]
                 },
                 {
+                    "name": "adsbfi",
+                    "title": "adsb.fi",
+                    "entity": [
+                        {
+                            "type": "text",
+                            "label": "API base URL",
+                            "field": "api_base_url",
+                            "help": "adsb.fi API base URL. The free Open Data tier is https://opendata.adsb.fi/api/v3.",
+                            "required": true,
+                            "defaultValue": "https://opendata.adsb.fi/api/v3",
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "errorMsg": "API base URL must be an http(s) URL.",
+                                    "pattern": "^https?://[^\\s]+$"
+                                },
+                                {
+                                    "type": "string",
+                                    "errorMsg": "Length of URL must be between 1 and 253 characters.",
+                                    "minLength": 1,
+                                    "maxLength": 253
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "label": "Request timeout (s)",
+                            "field": "request_timeout",
+                            "help": "HTTP request timeout for each adsb.fi poll, in seconds. The public feed is slower than a LAN receiver, so this defaults higher.",
+                            "required": true,
+                            "defaultValue": "10",
+                            "validators": [
+                                {
+                                    "type": "number",
+                                    "errorMsg": "Timeout must be between 1 and 60 seconds.",
+                                    "range": [
+                                        1,
+                                        60
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
                     "type": "loggingTab",
                     "levels": [
                         "DEBUG",
@@ -153,7 +198,7 @@
         },
         "inputs": {
             "title": "Inputs",
-            "description": "One stanza per ADS-B receiver. The Default Inputs settings (Configuration tab) are used unless overridden here.",
+            "description": "One stanza per airspace data source: a local tar1090/dump1090 receiver, or the adsb.fi API for somewhere you have no receiver. Configuration-tab defaults apply unless overridden here.",
             "table": {
                 "actions": [
                     "edit",
@@ -281,6 +326,146 @@
                             "defaultValue": "50"
                         }
                     ]
+                },
+                {
+                    "name": "adsbfi_watch",
+                    "title": "adsb.fi Feed",
+                    "description": "Poll the adsb.fi Open Data API for aircraft within a radius of any lat/lon point on earth. Needs no local receiver, so it works for a location you are not at.",
+                    "entity": [
+                        {
+                            "type": "text",
+                            "label": "Name",
+                            "field": "name",
+                            "help": "Unique name for this data input. Letters, digits, and underscores only.",
+                            "required": true,
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "errorMsg": "Input name must begin with a letter and contain only letters, digits, and underscores.",
+                                    "pattern": "^[a-zA-Z]\\w*$"
+                                },
+                                {
+                                    "type": "string",
+                                    "errorMsg": "Length of input name must be between 1 and 100.",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                }
+                            ]
+                        },
+                        {
+                            "type": "interval",
+                            "field": "interval",
+                            "label": "Interval (s)",
+                            "help": "Poll interval in seconds. The Open Data tier is rate limited to roughly one request per second and is shared by everyone, so do not go below 5.",
+                            "required": true,
+                            "defaultValue": "15"
+                        },
+                        {
+                            "type": "text",
+                            "label": "Index",
+                            "field": "index",
+                            "help": "Splunk index to write events to.",
+                            "required": true,
+                            "defaultValue": "main",
+                            "validators": [
+                                {
+                                    "type": "string",
+                                    "errorMsg": "Length of index must be between 1 and 80.",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "label": "Sourcetype",
+                            "field": "sourcetype",
+                            "help": "Sourcetype for emitted events. Leave as airspace:adsb:fi so props.conf rules apply and the remote feed stays separate from the local receiver's airspace:adsb.",
+                            "required": true,
+                            "defaultValue": "airspace:adsb:fi",
+                            "options": {
+                                "display": true
+                            },
+                            "validators": [
+                                {
+                                    "type": "string",
+                                    "errorMsg": "Length of sourcetype must be between 1 and 80.",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "label": "Centre latitude",
+                            "field": "center_lat",
+                            "help": "Query centre latitude (degrees, WGS84). Denver is 39.739235.",
+                            "required": true,
+                            "defaultValue": "53.8",
+                            "validators": [
+                                {
+                                    "type": "number",
+                                    "errorMsg": "Latitude must be between -90 and 90.",
+                                    "range": [
+                                        -90,
+                                        90
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "label": "Centre longitude",
+                            "field": "center_lon",
+                            "help": "Query centre longitude (degrees, WGS84). Denver is -104.990250.",
+                            "required": true,
+                            "defaultValue": "-1.55",
+                            "validators": [
+                                {
+                                    "type": "number",
+                                    "errorMsg": "Longitude must be between -180 and 180.",
+                                    "range": [
+                                        -180,
+                                        180
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "label": "Radius (nm)",
+                            "field": "radius_nm",
+                            "help": "Search radius from the centre, in nautical miles. The adsb.fi API rejects anything above 250.",
+                            "required": true,
+                            "defaultValue": "50",
+                            "validators": [
+                                {
+                                    "type": "number",
+                                    "errorMsg": "Radius must be between 1 and 250 nautical miles.",
+                                    "range": [
+                                        1,
+                                        250
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "label": "API base URL (override)",
+                            "field": "api_base_url",
+                            "help": "Override the default adsb.fi API base for this input. Leave blank to use the Configuration default.",
+                            "required": false,
+                            "defaultValue": "https://opendata.adsb.fi/api/v3"
+                        },
+                        {
+                            "type": "text",
+                            "label": "Request timeout (s, override)",
+                            "field": "request_timeout",
+                            "help": "Override the default request timeout for this input. Leave blank to use the Configuration default.",
+                            "required": false,
+                            "defaultValue": "10"
+                        }
+                    ]
                 }
             ]
         }
@@ -288,8 +473,8 @@
     "meta": {
         "name": "TA-airspace-watch",
         "restRoot": "TA_airspace_watch",
-        "version": "1.0.0",
-        "displayName": "AirspaceWatch — Live ADS-B Modular Input",
+        "version": "1.1.0",
+        "displayName": "AirspaceWatch — Live ADS-B Modular Inputs",
         "schemaVersion": "0.0.10",
         "supportedPythonVersion": [
             "3.9"

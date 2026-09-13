@@ -1,11 +1,11 @@
 {
     "schemaVersion": "2.0.0",
     "info": {
-        "title": "AirspaceWatch — Live ADS-B Modular Input",
+        "title": "AirspaceWatch — Live ADS-B Modular Inputs",
         "id": {
             "group": null,
             "name": "TA-airspace-watch",
-            "version": "0.1.0"
+            "version": "1.1.0"
         },
         "author": [
             {
@@ -15,7 +15,7 @@
             }
         ],
         "releaseDate": null,
-        "description": "Modular input that polls a local tar1090/dump1090 ADS-B receiver and emits one Splunk event per aircraft. Powers the AirspaceWatch dashboard (Leeds, UK / 50nm radius) for the Splunk Dashboard Contest 2026.",
+        "description": "Modular inputs for ADS-B aircraft observations: a local tar1090/dump1090 receiver, and the adsb.fi Open Data API for any lat/lon on earth. Emits one Splunk event per aircraft per poll cycle. Powers the AirspaceWatch dashboard (Splunk Dashboard Contest 2026).",
         "classification": {
             "intendedAudience": "IT Professionals",
             "categories": [
@@ -42,7 +42,8 @@
     },
     "dependencies": null,
     "tasks": [
-        "airspace_watch"
+        "airspace_watch",
+        "adsbfi_watch"
     ],
     "inputGroups": null,
     "incompatibleApps": null,

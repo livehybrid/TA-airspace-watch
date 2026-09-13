@@ -34,3 +34,32 @@ radius_nm = <decimal>
 request_timeout = <integer>
 * HTTP request timeout for each poll, in seconds.
 * Default: 4
+
+[adsbfi_watch://<name>]
+* Modular input that polls the adsb.fi Open Data API for aircraft within a
+*   radius of a lat/lon point and emits one Splunk event per aircraft.
+* Needs no local receiver, so it can watch any location on earth.
+* interval, index, sourcetype are handled by Splunk natively — do not
+*   redeclare them here as that triggers "internal argument" startup errors.
+
+api_base_url = <string>
+* Base URL of the adsb.fi API. The request path appended to it is
+*   /lat/<center_lat>/lon/<center_lon>/dist/<radius_nm>.
+* Default: https://opendata.adsb.fi/api/v3
+
+center_lat = <decimal>
+* Query centre latitude (degrees, WGS84).
+* Default: 53.8
+
+center_lon = <decimal>
+* Query centre longitude (degrees, WGS84).
+* Default: -1.55
+
+radius_nm = <decimal>
+* Search radius (nautical miles) around (center_lat, center_lon). The
+*   adsb.fi API rejects a radius above 250.
+* Default: 50
+
+request_timeout = <integer>
+* HTTP request timeout for each poll, in seconds.
+* Default: 10

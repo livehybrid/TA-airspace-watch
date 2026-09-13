@@ -15,3 +15,7 @@ export = system
 [inputs]
 access = read : [ admin, sc_admin ], write : [ admin, sc_admin ]
 export = none
+
+[props/airspace:adsb:fi]
+access = read : [ * ], write : [ admin, sc_admin ]
+export = system

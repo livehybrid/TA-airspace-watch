@@ -1,20 +1,59 @@
 # TA-airspace-watch
 
-Splunk modular input that polls a local tar1090 / dump1090-fa receiver and
-emits one Splunk event per aircraft on every poll cycle. It is the
-production data source for the **AirspaceWatch** dashboard, our entry in
-the Splunk Dashboard Contest 2026.
+Splunk modular inputs that emit one Splunk event per aircraft on every poll
+cycle. It is the production data source for the **AirspaceWatch** dashboard,
+our entry in the Splunk Dashboard Contest 2026.
+
+Two inputs ship in the add-on:
+
+| Input | Source | Use it when |
+|-------|--------|-------------|
+| **ADS-B Receiver** (`airspace_watch`) | A tar1090 / dump1090-fa receiver you own | You have a receiver on the network. Highest fidelity, includes `rssi` for your own aerial. |
+| **adsb.fi Feed** (`adsbfi_watch`) | The [adsb.fi](https://adsb.fi) Open Data API | You want a location you have no receiver at. Adds registration, operator and aircraft type description, which a bare receiver cannot supply. |
+
+Both emit the same core field names (`hex`, `callsign`, `lat`, `lon`,
+`altitude_ft`, `heading`, `speed_kts`), so the AirspaceWatch radar
+visualisation renders either with no change beyond the sourcetype.
+
+### ADS-B Receiver input
 
 - **Receiver default:** `http://192.168.0.58:8080/data/aircraft.json`
 - **Default geofence:** 50 nautical miles around Leeds (53.8 N, -1.55 E)
 - **Default sourcetype:** `airspace:adsb` (see `package/default/props.conf`)
 - **Default poll interval:** 5 seconds
 
+### adsb.fi Feed input
+
+- **Endpoint:** `{api_base_url}/lat/{center_lat}/lon/{center_lon}/dist/{radius_nm}`,
+  default base `https://opendata.adsb.fi/api/v3`
+- **Default sourcetype:** `airspace:adsb:fi` — deliberately separate from
+  `airspace:adsb` so a remote feed never mixes into the searches driving the
+  local radar
+- **Default poll interval:** 15 seconds. The Open Data tier is rate limited to
+  roughly one request per second and shared by everyone, so do not go below 5
+- **Radius limit:** 250 nm, enforced by the API
+- **Extra fields:** `registration`, `operator`, `type_description`,
+  `year_built`, `bearing_deg`, `on_ground`, `emergency`, `adsb_source`,
+  `messages`, and `feed="adsbfi"`
+
+The `api_base_url` override also works against the other mirrors of the same
+feeder pool (for example `https://api.adsb.lol/v2`), which share the response
+schema. They also share the feeders, so they return the same aircraft: treat
+them as a failover, not as extra coverage.
+
+Two behavioural differences from the receiver input, both deliberate:
+
+- `now` in the adsb.fi payload is epoch **milliseconds**, and is converted.
+- An aircraft reporting `alt_baro: "ground"` is emitted as `altitude_ft = 0`
+  with `on_ground = true`, rather than falling back to `alt_geom`. At a
+  high-elevation airport (Denver is 1609 m) the geometric fallback would put a
+  parked aircraft at 5400 ft on the radar.
+
 ## Compatibility
 
 | Attribute | Value |
 |-----------|-------|
-| **Add-on version** | 1.0.0 |
+| **Add-on version** | 1.1.0 |
 | **Tested against** | Splunk Enterprise 10.0, Python 3.9 (real Splunk in Docker, on every CI run) |
 | **Python runtime** | 3.9, Splunk's long-term-support runtime |
 | **Expected compatible** | Splunk Enterprise and Cloud 9.3+ and 10.x (any release on the Python 3.9 runtime) |
@@ -39,11 +78,12 @@ TA-airspace-watch/
     ├── app.conf                       Mirror of manifest for splunkd
     ├── bin/
     │   ├── import_declare_test.py     sys.path bootstrap
-    │   └── airspace_watch.py          Modular input (Splunk SDK Script subclass)
+    │   ├── airspace_watch.py          Receiver input (Splunk SDK Script subclass)
+    │   └── adsbfi_watch.py            adsb.fi Open Data API input
     ├── default/
     │   ├── app.conf                   Default app config
     │   ├── inputs.conf                Default input stanza
-    │   ├── props.conf                 Sourcetype definition for airspace:adsb
+    │   ├── props.conf                 Sourcetypes airspace:adsb and airspace:adsb:fi
     │   └── server.conf                Conf-replication includes for SHC
     ├── lib/
     │   └── requirements.txt           Vendored runtime deps (ucc-gen --pip)
@@ -103,15 +143,32 @@ to enable a polling stanza.
 After enabling the input, run:
 
 ```spl
-index=main sourcetype=airspace:adsb earliest=-1m
-| stats count by callsign hex
+index=main sourcetype=airspace:adsb* earliest=-1m
+| stats count by sourcetype callsign hex
 | sort - count
 ```
 
 You should see one row per aircraft heard in the last minute. Each event
 contains: `callsign`, `hex`, `lat`, `lon`, `altitude_ft`, `speed_kts`,
 `heading`, `vertical_rate_fpm`, `distance_nm`, `squawk`, `aircraft_type`,
-`category`, `rssi`, `last_seen`.
+`category`, `rssi`, `last_seen`. adsb.fi events add `registration`,
+`operator`, `type_description`, `year_built`, `bearing_deg`, `on_ground`,
+`emergency`, `adsb_source`, `messages` and `feed`.
+
+Feeding the radar visualisation from either source is a one-token change:
+
+```spl
+index=main sourcetype=airspace:adsb:fi
+| stats latest(lat) as lat latest(lon) as lon latest(altitude_ft) as altitude_ft
+        latest(heading) as heading latest(speed_kts) as speed_kts
+        latest(callsign) as callsign by hex
+| where isnotnull(lat) AND isnotnull(lon)
+| table hex callsign lat lon altitude_ft heading speed_kts
+```
+
+Coverage from adsb.fi depends entirely on where its volunteers have
+receivers, and on the local time of day at the point you query. Check the
+aircraft count before building a demo around a location.
 
 ## SplunkBase submission
 
