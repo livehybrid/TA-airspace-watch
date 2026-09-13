@@ -117,7 +117,7 @@ def adsbfi_input(splunk):
 
 def _input_error_logged(splunk):
     spl = (
-        "search index=_internal (source=*ta_airspace_watch.log* OR source=*splunkd.log*) "
+        "search index=_internal (source=*ta_adsbfi_watch.log* OR source=*splunkd.log*) "
         '"adsbfi" ("fetch failed" OR "invalid configuration" OR "API reported" '
         'OR "ImportError" OR "ModuleNotFoundError" OR "Traceback") '
         "earliest=-15m"

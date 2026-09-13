@@ -78,11 +78,17 @@ MAX_DIST_NM = 250
 
 def _log_file() -> str:
     splunk_home = os.environ.get("SPLUNK_HOME", "/opt/splunk")
-    return os.path.join(splunk_home, "var", "log", "splunk", "ta_airspace_watch.log")
+    return os.path.join(splunk_home, "var", "log", "splunk", "ta_adsbfi_watch.log")
 
 
 def _build_logger(level: str = "INFO") -> logging.Logger:
-    """Rotating file logger, shared log file with the receiver input."""
+    """Rotating file logger, on its OWN file rather than the receiver input's.
+
+    Both inputs run as separate short-lived processes, each building its own
+    RotatingFileHandler. Pointing two of those at one path means that when the
+    file crosses maxBytes, both can try to roll it, and whichever loses keeps
+    writing to the renamed inode. Separate files, no interaction.
+    """
     logger = logging.getLogger(APP_NAME + ".adsbfi")
     if logger.handlers:
         logger.setLevel(getattr(logging, level.upper(), logging.INFO))

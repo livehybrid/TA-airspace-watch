@@ -32,6 +32,8 @@ visualisation renders either with no change beyond the sourcetype.
 - **Default poll interval:** 15 seconds. The Open Data tier is rate limited to
   roughly one request per second and shared by everyone, so do not go below 5
 - **Radius limit:** 250 nm, enforced by the API
+- **Log file:** `$SPLUNK_HOME/var/log/splunk/ta_adsbfi_watch.log`, separate from the
+  receiver input's `ta_airspace_watch.log`
 - **Extra fields:** `registration`, `operator`, `type_description`,
   `year_built`, `bearing_deg`, `on_ground`, `emergency`, `adsb_source`,
   `messages`, and `feed="adsbfi"`
