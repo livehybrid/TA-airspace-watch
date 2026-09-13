@@ -48,6 +48,9 @@ Two behavioural differences from the receiver input, both deliberate:
   with `on_ground = true`, rather than falling back to `alt_geom`. At a
   high-elevation airport (Denver is 1609 m) the geometric fallback would put a
   parked aircraft at 5400 ft on the radar.
+- Fields with no value are omitted rather than emitted as JSON null. Splunk's
+  json auto-kv extracts a null as the literal string `"null"`, which would put
+  `null` labels on the radar.
 
 ## Compatibility
 

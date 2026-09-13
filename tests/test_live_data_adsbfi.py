@@ -25,6 +25,7 @@ What this asserts, all of which the input has to get right:
   * an aircraft with no position fix is skipped rather than emitted with nulls
   * the dst radius check drops an out-of-radius aircraft
   * the adsb.fi registry fields (registration, operator) are carried through
+  * a field with no value is absent, not the literal string "null"
   * the input logged none of its own fetch/parse/import errors
 """
 from __future__ import annotations
@@ -217,6 +218,22 @@ def test_registry_fields_carried(splunk, adsbfi_input):
     assert row.get("type_description") == "BOEING 787-9", f"type_description: {row.get('type_description')!r}"
     # adsb.fi pads callsigns to a fixed width; they must be stripped.
     assert row.get("callsign") == "BAW117", f"callsign not stripped: {row.get('callsign')!r}"
+
+
+def test_absent_fields_are_omitted_not_null(splunk, adsbfi_input):
+    """A JSON null would extract as the STRING "null" and label the radar with it."""
+    hits = _collect(splunk)
+    assert hits, "no events to assert null handling against"
+    # RYR8142 in the fixture has no `desc`, so type_description must be absent.
+    ryr = [h for h in hits if h.get("hex") == "4ca7b5"]
+    assert ryr, f"4ca7b5 not indexed; got {sorted({h.get('hex') for h in hits})}"
+    row = ryr[0]
+    assert row.get("type_description") is None, (
+        f"absent field emitted as {row.get('type_description')!r} instead of being omitted"
+    )
+    # And nothing anywhere should have come through as the string "null".
+    nulls = {k: v for h in hits for k, v in h.items() if v == "null"}
+    assert not nulls, f"fields extracted as the literal string 'null': {nulls}"
 
 
 def test_input_logged_no_error(splunk, adsbfi_input):

@@ -29,6 +29,9 @@ Differences from airspace_watch.py worth knowing:
     ``altitude_ft = 0`` with ``on_ground = true`` rather than falling back to
     alt_geom, which at a high-elevation airport (Denver is 1609 m) would put a
     parked aircraft at 5400 ft on the radar.
+  * Fields with no value are omitted rather than emitted as JSON null. Splunk's
+    json auto-kv extracts a null as the literal string "null", which would put
+    "null" labels on the radar.
 """
 
 # Path bootstrap — must be first.
@@ -265,7 +268,11 @@ def normalise_aircraft(
         "adsb_source": _clean_str(ac.get("type")),
         "messages": _coerce_int(ac.get("messages")),
     }
-    return record
+    # Drop absent fields rather than emitting JSON null. Splunk's json auto-kv
+    # extracts a null as the literal STRING "null", which would put "null"
+    # labels and headings on the radar; an absent field is simply absent, so
+    # latest(callsign) returns nothing and the viz draws no label.
+    return {key: value for key, value in record.items() if value is not None}
 
 
 # ---------------------------------------------------------------------------
