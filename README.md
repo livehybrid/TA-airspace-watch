@@ -131,7 +131,11 @@ What changes when you upgrade:
   from the Inputs table. It held the same defaults as the Configuration page and
   was never needed. If you had enabled it, its `local/inputs.conf` stanza stays but
   may now lack interval, index and sourcetype; create a new input in its place and
-  delete `default`.
+  delete `default`. Until you do, the input still polls, but splunkd passes it the
+  index name `default`, so its events go to the server's default index (usually
+  `main`, but not necessarily). To keep it as it is instead, add `index = main`,
+  `sourcetype = airspace:adsb` and `request_timeout = 4` to that local stanza (or POST
+  them to `data/inputs/airspace_watch/default`). No restart is needed.
 - A blank port or radius override is now accepted. Before, saving an input with
   either left blank failed with "adsb_port must be numeric" / "radius_nm must be
   numeric", so the "leave blank" help text could not be followed. Clearing an
