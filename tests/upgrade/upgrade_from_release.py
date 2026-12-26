@@ -266,7 +266,7 @@ def upgrade(splunk):
         out["new_input_handler"] = {n: splunk.get_json(f"{INPUTS_NS}/{n}")["entry"][0]["content"] for n in INPUTS}
         out["errors"] = splunk.search(
             'search index=_internal (source=*ta_airspace_watch.log* OR source=*splunkd.log*) airspace_watch '
-            '("Traceback" OR "ImportError" OR "ModuleNotFoundError" OR "fetch failed" OR "settings fallback") '
+            '("Traceback" OR "ImportError" OR "ModuleNotFoundError" OR "fetch failed") '
             f'| where _indextime>{int(out["before_upgrade"])} | table _raw',
             earliest="-2h", latest="+1h")
         yield out
@@ -345,4 +345,7 @@ def test_nothing_indexed_before_the_upgrade_was_lost(upgrade):
 
 
 def test_no_errors_after_the_upgrade(upgrade):
+    # Not "settings fallback": the inputs launch while splunkd is still starting, cannot reach
+    # it for their settings and read the conf files instead (logged as an ERROR, and correct:
+    # test_inputs_keep_polling_under_the_saved_settings proves the saved values were used).
     assert not upgrade["errors"], f"errors after the upgrade: {[r.get('_raw', '')[:200] for r in upgrade['errors'][:3]]}"
