@@ -139,16 +139,31 @@ jobs:
           # Same interpreter as the package job, so the test build vendors the same libraries.
           python-version: "3.13"
 
-      - name: Install UCC framework + pytest
-        run: pip install --upgrade splunk-add-on-ucc-framework pytest
+      - name: Install pytest
+        run: pip install -r tests/requirements.txt
 
-      - name: Build add-on into stage/
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Unpack the shipped tarball into stage/
+        # The tests install the artefact the release ships (dist/*.tar.gz from the
+        # package job), not a second ucc-gen build made here.
+        id: unpack
         shell: bash
         run: |
-          ucc-gen build --source package --ta-version 1.0.0
-          # python.required comes from globalConfig meta + package/default (see package job); no post-build rewrite.
-          rm -r -f stage && mkdir -p stage
-          cp -r output/TA-airspace-watch stage/TA-airspace-watch
+          set -euo pipefail
+          tarballs=(dist/TA-airspace-watch-*.tar.gz)
+          [ "${#tarballs[@]}" = 1 ] || { echo "::error::expected one dist tarball, found ${#tarballs[@]}"; exit 1; }
+          rm -r -f stage && mkdir -p stage/TA-airspace-watch
+          tar -xzf "${tarballs[0]}" -C stage/TA-airspace-watch --strip-components=1
+          # The version the package declares, read from the tarball itself.
+          v=$(tar -xzOf "${tarballs[0]}" TA-airspace-watch/default/app.conf | sed -n 's/^version *= *//p' | head -n 1)
+          [ -n "$v" ] || { echo "::error::no version in the tarball's app.conf"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "::notice::Testing ${tarballs[0]} (app.conf version $v)"
 
       - name: Start Splunk + mock receiver (wait for health)
         # The container's splunk user (another uid) writes local/inputs.conf and
@@ -166,6 +181,9 @@ jobs:
           SPLUNK_USER: admin
           SPLUNK_PASSWORD: Changeme1!
           SPLUNK_CONTAINER: ta_airspace_watch_splunk
+          # The version the shipped tarball declares; test_installed_version.py
+          # checks the running app reports the same string.
+          EXPECT_APP_VERSION: ${{ steps.unpack.outputs.version }}
         run: pytest tests/ -v -ra
 
       # Browser checks of the UCC Configuration and Inputs pages, on the same
