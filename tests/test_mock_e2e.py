@@ -237,24 +237,36 @@ def test_a_failing_receiver_is_survived_and_the_next_good_poll_is_indexed(splunk
     assert {r["hex"] for r in got} == IN_RANGE
 
 
-@pytest.mark.parametrize("mode", [
-    pytest.param("list", marks=pytest.mark.xfail(strict=True, reason=(
-        "REAL FAULT: valid JSON that is not an object (a list, null) makes fetch_aircraft_json succeed and "
-        "stream_events call .get on it: AttributeError, uncaught, the script exits 1 and splunkd logs an ERROR "
-        "every interval instead of the add-on's 'fetch failed' warning (airspace_watch.py, stream_events, "
-        "`payload.get(\"now\")`)"))),
-    pytest.param("badaircraft", marks=pytest.mark.xfail(strict=True, reason=(
-        "REAL FAULT: \"aircraft\" that is not a list (a string here) is iterated; the per-aircraft handler's own "
-        "logger.debug call evaluates ac.get(\"hex\") on a str: AttributeError, uncaught, the script exits 1 "
-        "(airspace_watch.py, stream_events, the `except Exception` around normalise_aircraft)"))),
-])
-def test_a_receiver_answering_the_wrong_shape_does_not_crash_the_script(splunk, make_input, mode):
+def _fetch_failed_warnings(splunk, since):
+    return splunk.search(
+        'search index=_internal source=*ta_airspace_watch.log* "fetch failed" '
+        f"| where _indextime>={int(since)} | table _raw",
+        earliest="-1h", latest="+1h")
+
+
+@pytest.mark.parametrize("mode", ["list", "badaircraft"])
+def test_a_receiver_answering_the_wrong_shape_is_skipped_with_a_warning_and_polling_goes_on(splunk, make_input, mode):
+    # Valid JSON that is not an object ("list"), or an "aircraft" that is not a list: the
+    # same "fetch failed" warning as any other bad answer, no crash, the next good poll indexed.
     start = time.time()
     _mock("POST", "/__mock/mode", {"mode": mode})
-    make_input()
-    assert until(lambda: len(polls()) >= 2, 60), "the input never polled"
-    time.sleep(INTERVAL)
+    name = make_input()
+    assert until(lambda: len(polls()) >= 3, 60), "the input stopped polling"
+    assert until(lambda: _fetch_failed_warnings(splunk, start), 60), f"no 'fetch failed' warning for a receiver answering {mode}"
     assert not input_errors(splunk, start), f"splunkd logged an error from the script on a receiver answering {mode}"
+    assert not events(splunk, name, start)
+    _mock("POST", "/__mock/mode", {"mode": "ok"})
+    got = until(lambda: events(splunk, name, start), 90)
+    assert {r["hex"] for r in got} == IN_RANGE, "no events after the receiver came back"
+
+
+def test_one_bad_aircraft_entry_does_not_stop_the_others(splunk, make_input):
+    start = time.time()
+    _mock("POST", "/__mock/mode", {"mode": "badentry"})
+    name = make_input()
+    got = until(lambda: events(splunk, name, start), 90)
+    assert {r["hex"] for r in got} == IN_RANGE, "the good aircraft were not indexed next to a string entry"
+    assert not input_errors(splunk, start), "splunkd logged an error from the script on a string aircraft entry"
 
 
 # --- validation -------------------------------------------------------------------
