@@ -207,6 +207,26 @@ jobs:
           container: ta_airspace_watch_splunk
           app: TA-airspace-watch
 
+      # Not collected by `pytest tests/`: it swaps the add-on under Splunk and restarts it
+      # twice. The latest GitHub release is installed and configured through its own
+      # handlers, then this build (a second unpack of the same dist tarball) over it.
+      - name: Upgrade from the latest release
+        # Also after a red suite, so one run says whether an upgrade works.
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SPLUNK_MGMT_URL: https://127.0.0.1:8089
+          SPLUNK_USER: admin
+          SPLUNK_PASSWORD: Changeme1!
+          SPLUNK_CONTAINER: ta_airspace_watch_splunk
+          NEW_BUILD: new-build/TA-airspace-watch
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -r -f new-build && mkdir -p new-build/TA-airspace-watch
+          tar -xzf dist/TA-airspace-watch-*.tar.gz -C new-build/TA-airspace-watch --strip-components=1
+          pytest tests/upgrade/upgrade_from_release.py -v -ra
+
       - name: Splunk logs on failure
         if: failure()
         uses: livehybrid/deploy-splunk-app-action/splunk-docker/logs@v1
