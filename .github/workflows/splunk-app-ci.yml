@@ -176,7 +176,7 @@ jobs:
 
       - name: Run integration suite
         env:
-          REQUIRE_LIVE: "test_live_data"
+          REQUIRE_LIVE: "test_live_data,test_mock_e2e"
           SPLUNK_MGMT_URL: https://127.0.0.1:8089
           SPLUNK_USER: admin
           SPLUNK_PASSWORD: Changeme1!
