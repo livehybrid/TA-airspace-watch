@@ -12,7 +12,7 @@ sent here, never what the add-on says it did.
                             ({"t", "port", "path", "host", "accept"}), oldest first
   POST /__mock/mode         body {"mode": "..."}; "ok" (default), "http500", "garbage"
                             (200, not JSON), "slow" (answers after 6 s), "list" (JSON that
-                            is a list, not an object), "badaircraft" (aircraft is a string)
+                            is a list, not an object), "badaircraft" (aircraft is a string), "badentry" (one aircraft entry is a string)
   POST /__mock/reset        clears the log and the mode
 
 Any other path answers 404, like a receiver with another layout, so a wrong path
@@ -72,6 +72,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(fh.read())
         if mode == "badaircraft":
             payload["aircraft"] = "none"
+        if mode == "badentry":
+            payload["aircraft"].append("not an aircraft")
         return self._send(200, payload)
 
     def do_POST(self):

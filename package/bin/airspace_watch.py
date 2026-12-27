@@ -374,8 +374,20 @@ class AirspaceWatch(Script):
                 )
                 continue
 
+            if not isinstance(payload, dict):
+                logger.warning(
+                    "[%s] fetch failed: receiver returned JSON %s, not an object — skipping this cycle.",
+                    input_name, type(payload).__name__,
+                )
+                continue
             poll_time = float(payload.get("now") or time.time())
             aircraft = payload.get("aircraft") or []
+            if not isinstance(aircraft, list):
+                logger.warning(
+                    "[%s] fetch failed: receiver's aircraft is %s, not a list — skipping this cycle.",
+                    input_name, type(aircraft).__name__,
+                )
+                continue
             emitted = 0
             for ac in aircraft:
                 try:
@@ -385,7 +397,7 @@ class AirspaceWatch(Script):
                 except Exception as exc:  # pragma: no cover - defensive
                     logger.debug(
                         "[%s] skipping aircraft %s: %s",
-                        input_name, ac.get("hex"), exc,
+                        input_name, ac.get("hex") if isinstance(ac, dict) else ac, exc,
                     )
                     continue
                 if record is None:
