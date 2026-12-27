@@ -59,6 +59,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Runtime libraries are capped below the next major
+        run: python3 tests/ci/check_lib_caps.py
+
       - name: Setup Python
         uses: actions/setup-python@v7
         with:
@@ -92,6 +95,9 @@ jobs:
           version-with-hash: ${{ steps.version.outputs.VERSION_WITH_HASH }}
           stamp: "false"
           build-scheme: keep
+          # The input scheme stanza (and any generated REST handler) must pin 3.13: one
+          # without it runs on Splunk's older Python and dies importing the 3.13-only libraries.
+          require-python: "3.13"
           # Every vendored library must run on 3.13 and no compiled extension may
           # be for another Python (replaces this repo's own Requires-Python step).
           check-vendored-python: require
