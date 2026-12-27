@@ -130,7 +130,8 @@ _REQUIRE_LIVE = [p.strip() for p in _live_os.environ.get("REQUIRE_LIVE", "").spl
 def pytest_runtest_makereport(item, call):
     outcome = yield
     rep = outcome.get_result()
-    if rep.skipped and _REQUIRE_LIVE and any(p in item.nodeid for p in _REQUIRE_LIVE):
+    # An expected failure (xfail) is also reported as skipped; it is not a skipped live test.
+    if rep.skipped and not hasattr(rep, "wasxfail") and _REQUIRE_LIVE and any(p in item.nodeid for p in _REQUIRE_LIVE):
         reason = rep.longrepr[2] if isinstance(rep.longrepr, tuple) else str(rep.longrepr)
         rep.outcome = "failed"
         rep.longrepr = f"REQUIRED LIVE TEST SKIPPED (REQUIRE_LIVE set): {reason}"

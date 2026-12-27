@@ -37,9 +37,15 @@ services:
     container_name: ta_airspace_watch_mock
     hostname: mock-receiver
     working_dir: /srv
-    command: ["python", "-m", "http.server", "8080"]
+    # docker/mock/mock_receiver.py serves tests/fixtures/data/aircraft.json on ports 8080 and
+    # 8081 and records every request; the end-to-end tests read that log from the runner
+    # on 127.0.0.1:18080 (control and log use the same server as the receiver).
+    command: ["python", "/mock/mock_receiver.py"]
+    ports:
+      - "127.0.0.1:18080:8080"
     volumes:
       - ../tests/fixtures:/srv:ro
+      - ./mock:/mock:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/data/aircraft.json').read()"]
       interval: 5s
